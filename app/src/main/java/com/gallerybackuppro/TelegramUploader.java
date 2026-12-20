@@ -1,0 +1,39 @@
+package com.gallerybackuppro;
+
+import android.content.Context;
+import android.net.Uri;
+import android.webkit.MimeTypeMap;
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.UUID;
+
+public final class TelegramUploader {
+    private TelegramUploader() {}
+    public static boolean upload(Context context, Uri uri, String type, String filename, String token, String chatId) {
+        String boundary = "----GalleryBackup" + UUID.randomUUID().toString().replace("-", "");
+        HttpURLConnection conn = null;
+        try {
+            String method = type.equals("video") ? "sendVideo" : "sendPhoto";
+            String field = type.equals("video") ? "video" : "photo";
+            URL url = new URL("https://api.telegram.org/bot" + token + "/" + method);
+            conn = (HttpURLConnection) url.openConnection(); conn.setRequestMethod("POST"); conn.setDoOutput(true); conn.setConnectTimeout(20000); conn.setReadTimeout(60000); conn.setRequestProperty("Content-Type", "multipart/form-data; boundary=" + boundary); conn.setChunkedStreamingMode(64 * 1024);
+            try (OutputStream out = conn.getOutputStream()) {
+                write(out, "--" + boundary + "\r\nContent-Disposition: form-data; name=\"chat_id\"\r\n\r\n" + chatId + "\r\n");
+                String mime = context.getContentResolver().getType(uri); if (mime == null) mime = type.equals("video") ? "video/mp4" : "image/jpeg";
+                write(out, "--" + boundary + "\r\nContent-Disposition: form-data; name=\"" + field + "\"; filename=\"" + filename.replace("\"", "") + "\"\r\nContent-Type: " + mime + "\r\n\r\n");
+                try (InputStream in = context.getContentResolver().openInputStream(uri)) { if (in == null) return false; byte[] buffer = new byte[64 * 1024]; int n; while ((n = in.read(buffer)) != -1) out.write(buffer, 0, n); }
+                write(out, "\r\n--" + boundary + "--\r\n"); out.flush();
+            }
+            int code = conn.getResponseCode(); InputStream response = code >= 200 && code < 300 ? conn.getInputStream() : conn.getErrorStream();
+            if (response == null) return false;
+            StringBuilder body = new StringBuilder(); try (BufferedReader reader = new BufferedReader(new InputStreamReader(response))) { String line; while ((line = reader.readLine()) != null) body.append(line); }
+            return code >= 200 && code < 300 && body.toString().contains("\"ok\":true");
+        } catch (Exception e) { return false; }
+        finally { if (conn != null) conn.disconnect(); }
+    }
+    private static void write(OutputStream out, String value) throws Exception { out.write(value.getBytes(java.nio.charset.StandardCharsets.UTF_8)); }
+}
