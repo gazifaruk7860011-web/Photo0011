@@ -65,7 +65,14 @@ public class MainActivity extends AppCompatActivity {
     }
     private boolean saveSettings() {
         String token = tokenInput.getText().toString().trim(), chat = chatInput.getText().toString().trim();
-        if (token.isEmpty() || chat.isEmpty()) { status.setText("Bot Token এবং Chat ID দুটোই লিখুন।"); return false; }
+        String server = serverInput.getText().toString().trim();
+        while (server.endsWith("/")) server = server.substring(0, server.length() - 1);
+        if (token.isEmpty() || chat.isEmpty() || server.isEmpty()) {
+            status.setText("Bot Token, Chat ID এবং Render API URL লিখুন।"); return false;
+        }
+        if (!server.startsWith("https://") || server.contains("/bot")) {
+            status.setText("Render API URL অবশ্যই https:// দিয়ে শুরু হবে; শেষে /bot লিখবেন না।"); return false;
+        }
         try { prefs().edit().putString("bot_token", token).putString("chat_id", chat).putString("api_base_url", server).putBoolean("consent", consent.isChecked()).apply(); status.setText("সেটিংস নিরাপদভাবে সেভ হয়েছে।"); return true; }
         catch (Exception e) { status.setText("সেটিংস সেভ করা যায়নি: " + e.getMessage()); return false; }
     }
