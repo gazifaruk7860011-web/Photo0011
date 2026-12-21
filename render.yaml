@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: photo0011-local-bot-api
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    envVars:
+      - key: TELEGRAM_HTTP_PORT
+        value: "10000"
+      - key: TELEGRAM_LOCAL
+        value: "1"
+      - key: TELEGRAM_API_ID
+        sync: false
+      - key: TELEGRAM_API_HASH
+        sync: false
