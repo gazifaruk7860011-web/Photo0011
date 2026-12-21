@@ -14,12 +14,15 @@ public final class TelegramUploader {
     private TelegramUploader() {}
 
     public static boolean upload(Context context, Uri uri, String type,
-                                 String filename, String token, String chatId) {
+                                 String filename, String token, String chatId, String apiBaseUrl) {
         String boundary = "----GalleryBackup" + UUID.randomUUID().toString().replace("-", "");
         HttpURLConnection conn = null;
 
         try {
-            URL url = new URL("https://api.telegram.org/bot" + token + "/sendDocument");
+            String base = apiBaseUrl == null ? "" : apiBaseUrl.trim();
+            while (base.endsWith("/")) base = base.substring(0, base.length() - 1);
+            if (!base.startsWith("https://")) throw new IllegalArgumentException("Render API URL must use HTTPS");
+            URL url = new URL(base + "/bot" + token + "/sendDocument");
             conn = (HttpURLConnection) url.openConnection();
             conn.setRequestMethod("POST");
             conn.setDoOutput(true);
