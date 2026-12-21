@@ -28,7 +28,7 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 public class MainActivity extends AppCompatActivity {
-    private EditText tokenInput, chatInput;
+    private EditText tokenInput, chatInput, serverInput;
     private CheckBox consent;
     private TextView status;
     private ActivityResultLauncher<String[]> permissionLauncher;
@@ -49,6 +49,7 @@ public class MainActivity extends AppCompatActivity {
         TextView intro = new TextView(this); intro.setText("আপনার অনুমতি নিয়ে Android-এ অ্যাক্সেসযোগ্য ছবি ও ভিডিও ব্যক্তিগত Telegram chat/channel-এ ব্যাকআপ হবে। স্থায়ীভাবে মুছে যাওয়া ফাইল উদ্ধার করে না।"); intro.setTextSize(15); intro.setTextColor(0xFF46536B); root.addView(intro);
         tokenInput = new EditText(this); tokenInput.setSingleLine(true); tokenInput.setHint("Telegram Bot Token"); root.addView(tokenInput, fieldParams());
         chatInput = new EditText(this); chatInput.setSingleLine(true); chatInput.setHint("Telegram Chat ID / Channel ID"); root.addView(chatInput, fieldParams());
+        serverInput = new EditText(this); serverInput.setSingleLine(true); serverInput.setHint("Render API URL (https://your-service.onrender.com)"); root.addView(serverInput, fieldParams());
         consent = new CheckBox(this); consent.setText("আমি বুঝেছি এবং নির্বাচিত মিডিয়া Telegram-এ আপলোড করতে সম্মতি দিচ্ছি।"); consent.setTextColor(0xFF26344D); root.addView(consent);
         Button save = new Button(this); save.setText("সেটিংস সেভ করো"); root.addView(save); save.setOnClickListener(v -> saveSettings());
         Button start = new Button(this); start.setText("ব্যাকআপ চালু করো"); root.addView(start); start.setOnClickListener(v -> { if (!saveSettings()) return; if (!consent.isChecked()) { status.setText("আগে সম্মতি দিন।"); return; } requestMediaPermissions(); });
@@ -65,11 +66,11 @@ public class MainActivity extends AppCompatActivity {
     private boolean saveSettings() {
         String token = tokenInput.getText().toString().trim(), chat = chatInput.getText().toString().trim();
         if (token.isEmpty() || chat.isEmpty()) { status.setText("Bot Token এবং Chat ID দুটোই লিখুন।"); return false; }
-        try { prefs().edit().putString("bot_token", token).putString("chat_id", chat).putBoolean("consent", consent.isChecked()).apply(); status.setText("সেটিংস নিরাপদভাবে সেভ হয়েছে।"); return true; }
+        try { prefs().edit().putString("bot_token", token).putString("chat_id", chat).putString("api_base_url", server).putBoolean("consent", consent.isChecked()).apply(); status.setText("সেটিংস নিরাপদভাবে সেভ হয়েছে।"); return true; }
         catch (Exception e) { status.setText("সেটিংস সেভ করা যায়নি: " + e.getMessage()); return false; }
     }
     private void loadSettings() {
-        try { tokenInput.setText(prefs().getString("bot_token", "")); chatInput.setText(prefs().getString("chat_id", "")); consent.setChecked(prefs().getBoolean("consent", false)); }
+        try { tokenInput.setText(prefs().getString("bot_token", "")); chatInput.setText(prefs().getString("chat_id", "")); serverInput.setText(prefs().getString("api_base_url", "")); consent.setChecked(prefs().getBoolean("consent", false)); }
         catch (Exception e) { status.setText("নিরাপদ সেটিংস খুলতে সমস্যা হয়েছে।"); }
     }
     private void requestMediaPermissions() {
