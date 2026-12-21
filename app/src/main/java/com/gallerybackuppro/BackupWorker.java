@@ -1,6 +1,9 @@
 package com.gallerybackuppro;
 
 import android.Manifest;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.content.pm.PackageManager;
@@ -42,10 +45,13 @@ public class BackupWorker extends Worker {
 
             String token = p.getString("bot_token", "");
             String chat = p.getString("chat_id", "");
-            if (token == null || token.isEmpty() || chat == null || chat.isEmpty()) {
+            String apiBaseUrl = p.getString("api_base_url", "");
+            if (token == null || token.isEmpty() || chat == null || chat.isEmpty()
+                    || apiBaseUrl == null || apiBaseUrl.isEmpty()) {
                 return Result.failure();
             }
 
+            setForegroundAsync(createForegroundInfo()).get();
             Set<String> uploaded = new HashSet<>(p.getStringSet("uploaded_ids", new HashSet<>()));
             boolean retry = false;
             boolean anyPermission = false;
@@ -53,7 +59,7 @@ public class BackupWorker extends Worker {
             if (canReadImages()) {
                 anyPermission = true;
                 retry |= scan(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, "photo",
-                        token, chat, uploaded, p);
+                        token, chat, apiBaseUrl, uploaded, p);
             }
             if (canReadVideos()) {
                 anyPermission = true;
@@ -66,6 +72,26 @@ public class BackupWorker extends Worker {
         } catch (Exception e) {
             return Result.retry();
         }
+    }
+
+
+    private ForegroundInfo createForegroundInfo() {
+        Context context = getApplicationContext();
+        String channelId = "gallery_backup_channel";
+        if (Build.VERSION.SDK_INT >= 26) {
+            NotificationChannel channel = new NotificationChannel(channelId,
+                    "Gallery backup", NotificationManager.IMPORTANCE_LOW);
+            NotificationManager manager = context.getSystemService(NotificationManager.class);
+            if (manager != null) manager.createNotificationChannel(channel);
+        }
+        Notification notification = new Notification.Builder(context, channelId)
+                .setContentTitle("Gallery Backup Pro")
+                .setContentText("Telegram-এ মিডিয়া ব্যাকআপ চলছে")
+                .setSmallIcon(android.R.drawable.stat_sys_upload)
+                .setOngoing(true)
+                .build();
+        return new ForegroundInfo(1001, notification,
+                android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
     }
 
     private boolean canReadImages() {
@@ -100,7 +126,7 @@ public class BackupWorker extends Worker {
                 == PackageManager.PERMISSION_GRANTED;
     }
 
-    private boolean scan(Uri collection, String type, String token, String chat,
+    private boolean scan(Uri collection, String type, String token, String chat, String apiBaseUrl,
                          Set<String> uploaded, android.content.SharedPreferences prefs) {
         ContentResolver resolver = getApplicationContext().getContentResolver();
         String[] projection = {
@@ -123,14 +149,15 @@ public class BackupWorker extends Worker {
                 if (uploaded.contains(id)) continue;
 
                 long size = c.getLong(sizeCol);
-                if (size <= 0 || size > 49L * 1024L * 1024L) continue;
+                // Local Bot API accepts up to 2000 MB; keep a safety margin below the hard limit.
+                if (size <= 0 || size > 1900L * 1024L * 1024L) continue;
 
                 Uri item = Uri.withAppendedPath(collection, String.valueOf(c.getLong(idCol)));
                 String name = c.getString(nameCol);
                 if (name == null) name = "media_" + id;
 
                 boolean ok = TelegramUploader.upload(
-                        getApplicationContext(), item, type, name, token, chat);
+                        getApplicationContext(), item, type, name, token, chat, apiBaseUrl);
                 if (ok) {
                     uploaded.add(id);
                     prefs.edit().putStringSet("uploaded_ids", new HashSet<>(uploaded)).apply();
