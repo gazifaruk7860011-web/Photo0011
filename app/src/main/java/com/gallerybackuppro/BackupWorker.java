@@ -15,6 +15,7 @@ import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
 import androidx.security.crypto.EncryptedSharedPreferences;
 import androidx.security.crypto.MasterKey;
+import androidx.work.ForegroundInfo;
 import androidx.work.Worker;
 import androidx.work.WorkerParameters;
 import java.util.HashSet;
@@ -84,14 +85,20 @@ public class BackupWorker extends Worker {
             NotificationManager manager = context.getSystemService(NotificationManager.class);
             if (manager != null) manager.createNotificationChannel(channel);
         }
-        Notification notification = new Notification.Builder(context, channelId)
+        Notification.Builder builder = Build.VERSION.SDK_INT >= 26
+                ? new Notification.Builder(context, channelId)
+                : new Notification.Builder(context);
+        Notification notification = builder
                 .setContentTitle("Gallery Backup Pro")
                 .setContentText("Telegram-এ মিডিয়া ব্যাকআপ চলছে")
                 .setSmallIcon(android.R.drawable.stat_sys_upload)
                 .setOngoing(true)
                 .build();
-        return new ForegroundInfo(1001, notification,
-                android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
+        if (Build.VERSION.SDK_INT >= 29) {
+            return new ForegroundInfo(1001, notification,
+                    android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
+        }
+        return new ForegroundInfo(1001, notification);
     }
 
     private boolean canReadImages() {
