@@ -65,7 +65,7 @@ public class BackupWorker extends Worker {
             if (canReadVideos()) {
                 anyPermission = true;
                 retry |= scan(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, "video",
-                        token, chat, uploaded, p);
+                        token, chat, apiBaseUrl, uploaded, p);
             }
 
             if (!anyPermission) return Result.failure();
